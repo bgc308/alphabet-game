@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>アルファベットゲーム（ウェブ版）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --primary: #1976d2;
+      --success: #2e7d32;
+      --error: #d32f2f;
+      --bg: #f7f9fc;
+      --text: #333;
+    }
+    body {
+      font-family: "Meiryo", "Hiragino Kaku Gothic ProN", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    header h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      color: var(--primary);
+      text-align: center;
+    }
+    header .desc {
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #555;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      padding: 20px;
+      margin-top: 16px;
+    }
+    .status {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      text-align: center;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .status .pill {
+      background: #eef3fb;
+      border-radius: 999px;
+      padding: 8px 12px;
+      color: #0f4ab8;
+      font-weight: 600;
+    }
+    .word {
+      text-align: center;
+      font-size: 40px;
+      letter-spacing: 2px;
+      margin: 18px 0;
+    }
+    .theme {
+      text-align: center;
+      font-size: 16px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    .message {
+      text-align: center;
+      font-size: 18px;
+      min-height: 28px;
+      margin: 10px 0;
+    }
+    .message.success { color: var(--success); }
+    .message.error { color: var(--error); }
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      font-size: 18px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      min-width: 260px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--primary); }
+    button {
+      font-size: 16px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #607d8b;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .rules {
+      font-size: 14px;
+      line-height: 1.8;
+      color: #555;
+    }
+    .divider {
+      height: 1px;
+      background: #e5eaf2;
+      margin: 16px 0;
+    }
+    /* 最終ステージの大きなメッセージ */
+    .final-banner {
+      text-align: center;
+      font-size: 36px;
+      font-weight: 800;
+      padding: 16px;
+      border-radius: 12px;
+      margin-top: 16px;
+    }
+    .final-banner.success {
+      color: #0b5ed7;
+      background: #e7f1ff;
+      border: 1px solid #b6d4fe;
+    }
+    .final-banner.error {
+      color: #b02a37;
+      background: #fde7ea;
+      border: 1px solid #f5c2c7;
+    }
+    /* レスポンシブ調整 */
+    @media (max-width: 600px) {
+      .status { grid-template-columns: repeat(2, 1fr); }
+      .word { font-size: 32px; }
+      input[type="text"] { min-width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>アルファベットゲーム（ブラウザ版）</h1>
+      <p class="desc">
+        英単語の欠けた文字を埋めて完成させよう！<br>
+        5連続正解でレベルアップ、間違えるとレベルダウン。ライフは3つ。<br>
+        レベル5は特別ステージ：名前をアルファベットで入力して先生の確認（yes/no）をもらいましょう。
+      </p>
+    </header>
+
+    <section class="card">
+      <div class="status">
+        <div class="pill" id="level-pill">レベル：1</div>
+        <div class="pill" id="theme-pill">テーマ：色</div>
+        <div class="pill" id="streak-pill">連続正解：0/5</div>
+        <div class="pill" id="lives-pill">ライフ：3</div>
+      </div>
+
+      <div class="theme" id="theme-label">現在のテーマ：色（例：blue, red）</div>
+      <div class="word" id="word">＿＿</div>
+      <div class="message" id="message"></div>
+
+      <div class="controls" id="play-controls">
+        <input type="text" id="answer" placeholder="答えを入力してください" autocomplete="off">
+        <button id="check-btn">確認</button>
+        <button id="skip-btn" class="secondary" title="別の問題に変更">スキップ</button>
+      </div>
+
+      <!-- 最終ステージ UI -->
+      <div id="final-stage" style="display:none;">
+        <div class="divider"></div>
+        <div class="controls">
+          <input type="text" id="final-name" placeholder="あなたの名前をアルファベットで入力してください" autocomplete="off">
+          <button id="show-teacher-btn" class="secondary">先生に見せる</button>
+        </div>
+        <div class="controls">
+          <button id="teacher-yes">yes</button>
+          <button id="teacher-no" class="secondary">no</button>
+        </div>
+      </div>
+
+      <div id="final-banner" class="final-banner" style="display:none;"></div>
+
+      <div class="divider"></div>
+
+      <div class="rules">
+        <strong>ルール説明：</strong><br>
+        1. 5つの単語を連続で正しく答えると次のレベルに進みます。<br>
+        2. 間違えると1つ前のレベルに戻ります（最低レベルは1）。<br>
+        3. ライフは3つ。間違えるごとに1減り、ゼロになるとゲームオーバー。<br>
+        4. レベル5は特別ステージ：名前を入力 → 先生の判断（yes/no） → 最後に特別メッセージが表示されます。<br>
+        5. すべて英小文字で入力してください（例：blue, red）。
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ===== データ定義 =====
+    const THEMES = {
+      1: { name: "色", hint: "例：blue, red" },
+      2: { name: "動物", hint: "例：snake, monkey" },
+      3: { name: "形", hint: "triangulo, quadrado, círculo, retangulo, estrela, flor, x, coração（英語）" },
+      4: { name: "文房具（stationery）", hint: "指定語のみ：pencil, eraser, pencil case, ..." },
+      5: { name: "特別ステージ", hint: "名前を入力して先生の確認を受けよう" }
+    };
+
+    const WORDS_BY_LEVEL = {
+      1: ["blue","red","green","yellow","black","white","pink","purple"],
+      2: ["snake","monkey","tiger","lion","zebra","horse","rabbit","dog","cat"],
+      3: ["triangle","square","circle","rectangle","star","flower","x","heart"],
+      4: [
+        "pencil","eraser","pencil case","ruler","glue stick","pen","notebook",
+        "textbook","calendar","stapler","pencil sharpner","marker","magnet","glue"
+      ]
+    };
+    const MISSING_BY_LEVEL = { 1: 1, 2: 2, 3: 2, 4: 3 };
+
+    // ===== 状態管理 =====
+    let level = 1;
+    let streak = 0;
+    let lives = 3;
+    let currentWord = "";
+    let maskedWord = "";
+    let gameOver = false;
+
+    // ===== サウンド（Web Audio API） =====
+    let audioCtx = null;
+    function initAudio() {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {
+        audioCtx = null; // 音が使えない環境
+      }
+    }
+    function beep(freq=800, duration=120, type="sine", volume=0.08) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gainNode.gain.value = volume;
+      osc.connect(gainNode).connect(audioCtx.destination);
+      osc.start();
+      setTimeout(() => osc.stop(), duration);
+    }
+    function playSuccess() {
+      beep(800, 120, "sine", 0.08);
+      setTimeout(() => beep(1000, 120, "sine", 0.08), 130);
+    }
+    function playError() {
+      beep(220, 200, "square", 0.1);
+    }
+
+    // ===== ユーティリティ =====
+    function updateStatusUI() {
+      document.getElementById("level-pill").textContent = `レベル：${level}`;
+      const theme = THEMES[level] || THEMES[5];
+      document.getElementById("theme-pill").textContent = `テーマ：${theme.name}`;
+      document.getElementById("streak-pill").textContent = `連続正解：${streak}/5`;
+      document.getElementById("lives-pill").textContent = `ライフ：${lives}`;
+      document.getElementById("theme-label").textContent = `現在のテーマ：${theme.name}（${theme.hint}）`;
+    }
+
+    function maskWord(word, missingCount) {
+      const indices = [];
+      for (let i = 0; i < word.length; i++) {
+        if (word[i] !== " ") indices.push(i);
+      }
+      let count = Math.min(missingCount, Math.max(1, indices.length));
+      const chosen = [];
+      while (chosen.length < count) {
+        const idx = indices[Math.floor(Math.random() * indices.length)];
+        if (!chosen.includes(idx)) chosen.push(idx);
+      }
+      const chars = word.split("");
+      chosen.forEach(pos => chars[pos] = "_");
+      return chars.join("");
+    }
+
+    function pickWord() {
+      const arr = WORDS_BY_LEVEL[level];
+      return arr[Math.floor(Math.random() * arr.length)].toLowerCase();
+    }
+
+    function setMessage(text, type="") {
+      const el = document.getElementById("message");
+      el.textContent = text;
+      el.className = "message" + (type ? ` ${type}` : "");
+    }
+
+    function refreshProblem() {
+      if (gameOver) return;
+
+      if (level >= 5) {
+        enterFinalStage();
+        return;
+      }
+      currentWord = pickWord();
+      maskedWord = maskWord(currentWord, MISSING_BY_LEVEL[level]);
+      document.getElementById("word").textContent = maskedWord;
+      setMessage("");
+      const ans = document.getElementById("answer");
+      ans.value = "";
+      ans.disabled = false;
+      document.getElementById("check-btn").disabled = false;
+      ans.focus();
+      updateStatusUI();
+    }
+
+    function handleCheck() {
+      if (gameOver || level >= 5) return;
+      const attempt = document.getElementById("answer").value.trim().toLowerCase();
+      if (!attempt) return;
+
+      if (attempt === currentWord) {
+        playSuccess();
+        streak++;
+        setMessage("正解！おめでとうございます！", "success");
+        if (streak >= 5) {
+          level++;
+          streak = 0;
+          setMessage("おめでとう！次のレベルに進みます。", "success");
+        }
+        updateStatusUI();
+        setTimeout(refreshProblem, 600);
+      } else {
+        playError();
+        setMessage(`不正解！正しい答えは「${currentWord}」です。`, "error");
+        level = Math.max(1, level - 1);
+        streak = 0;
+        lives--;
+        updateStatusUI();
+        if (lives <= 0) {
+          enterGameOver();
+        } else {
+          setTimeout(refreshProblem, 800);
+        }
+      }
+    }
+
+    function handleSkip() {
+      if (gameOver || level >= 5) return;
+      refreshProblem();
+    }
+
+    // ===== 最終ステージ =====
+    function enterFinalStage() {
+      // 入力操作停止
+      document.getElementById("answer").disabled = true;
+      document.getElementById("check-btn").disabled = true;
+      document.getElementById("word").textContent = "レベル5：特別ステージ！";
+      setMessage("自分の名前を入力して、先生に見せてください。先生の判断（yes/no）を選びましょう。");
+      document.getElementById("final-stage").style.display = "block";
+    }
+
+    function onShowTeacher() {
+      playSuccess();
+      setMessage("先生に見せました。判定（yes/no）を選んでください。", "success");
+    }
+
+    function onTeacherAnswer(isYes) {
+      const name = (document.getElementById("final-name").value || "").trim();
+      if (!name) {
+        setMessage("名前を入力してください。", "error");
+        playError();
+        return;
+      }
+      const banner = document.getElementById("final-banner");
+      banner.style.display = "block";
+      if (isYes) {
+        banner.textContent = `おめでとう、${name}！あなたはアルファベットの王様です！`;
+        banner.className = "final-banner success";
+      } else {
+        banner.textContent = `${name}、惜しかった！もう一度挑戦してみよう！`;
+        banner.className = "final-banner error";
+      }
+      playSuccess();
+      setMessage("プレイしてくれてありがとう！", "success");
+      // 完了後の操作制限
+      document.getElementById("teacher-yes").disabled = true;
+      document.getElementById("teacher-no").disabled = true;
+      document.getElementById("final-name").disabled = true;
+      document.getElementById("show-teacher-btn").disabled = true;
+    }
+
+    // ===== ゲームオーバー =====
+    function enterGameOver() {
+      gameOver = true;
+      document.getElementById("word").textContent = "★★★ ゲームオーバー！また挑戦してください ★★★";
+      document.getElementById("answer").disabled = true;
+      document.getElementById("check-btn").disabled = true;
+      setMessage("");
+      playError();
+    }
+
+    // ===== 初期化 =====
+    window.addEventListener("DOMContentLoaded", () => {
+      initAudio();
+      updateStatusUI();
+      refreshProblem();
+
+      document.getElementById("check-btn").addEventListener("click", handleCheck);
+      document.getElementById("skip-btn").addEventListener("click", handleSkip);
+      document.getElementById("answer").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") handleCheck();
+      });
+
+      document.getElementById("show-teacher-btn").addEventListener("click", onShowTeacher);
+      document.getElementById("teacher-yes").addEventListener("click", () => onTeacherAnswer(true));
+      document.getElementById("teacher-no").addEventListener("click", () => onTeacherAnswer(false));
+    });
+  </script>
+</body>
+</html>
